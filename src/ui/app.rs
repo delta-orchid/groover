@@ -217,11 +217,6 @@ impl eframe::App for GrooverApp {
                         }
                     });
 
-                if self.plan.mode == MixingMode::Shuffle && ui.button("Re-Shuffle").clicked() {
-                    self.plan.apply_mixing_mode();
-                    self.rebuild_timeline();
-                }
-
                 ui.separator();
                 ui.label("Default Transition:");
                 let mut def_style = self.plan.default_transition.style;
@@ -292,6 +287,15 @@ impl eframe::App for GrooverApp {
             });
 
             ui.horizontal_wrapped(|ui| {
+                if ui
+                    .button("Shuffle Tracks")
+                    .on_hover_text("Randomize the order of tracks in the track list")
+                    .clicked()
+                {
+                    self.plan.shuffle_tracks();
+                    self.rebuild_timeline();
+                }
+
                 let mut shuffle_style = self.plan.shuffle_config.shuffle_style;
                 if ui
                     .toggle_value(&mut shuffle_style, "Shuffle Style")
