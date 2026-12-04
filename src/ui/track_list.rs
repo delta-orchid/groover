@@ -1,7 +1,7 @@
 use eframe::egui;
 
 use crate::dsp::transitions::TransitionStyle;
-use crate::mix::timeline::{MixPlan, MixingMode};
+use crate::mix::timeline::{MixPlan, MixingMode, BEAT_OPTIONS};
 
 pub enum TrackListAction {
     None,
@@ -96,6 +96,29 @@ pub fn draw_track_list(ui: &mut egui::Ui, plan: &mut MixPlan) -> TrackListAction
                                     plan.tracks[i].bpm = bpm_val;
                                     action = TrackListAction::RebuildTimeline;
                                 }
+
+                                let mut is_shuffled = plan.is_track_shuffled(track_id);
+                                if ui
+                                    .checkbox(&mut is_shuffled, "Shuffle")
+                                    .on_hover_text(
+                                        "Include this track's outgoing transition when shuffling style/beats",
+                                    )
+                                    .changed()
+                                {
+                                    if is_shuffled {
+                                        plan.shuffle_config.excluded_track_ids.remove(&track_id);
+                                        if plan.is_shuffle_active() {
+                                            plan.shuffle_missing_pairs();
+                                            action = TrackListAction::RebuildTimeline;
+                                        }
+                                    } else {
+                                        plan.shuffle_config.excluded_track_ids.insert(track_id);
+                                        if plan.is_shuffle_active() {
+                                            plan.overrides.retain(|(out_id, _), _| *out_id != track_id);
+                                            action = TrackListAction::RebuildTimeline;
+                                        }
+                                    }
+                                }
                             });
                         });
                     });
@@ -135,7 +158,7 @@ pub fn draw_track_list(ui: &mut egui::Ui, plan: &mut MixPlan) -> TrackListAction
                             .selected_text(format!("{} beats", beats))
                             .width(80.0)
                             .show_ui(ui, |ui| {
-                                for b in [4_u32, 8, 16, 32] {
+                                for b in BEAT_OPTIONS {
                                     if ui
                                         .selectable_value(&mut beats, b, format!("{} beats", b))
                                         .changed()
@@ -160,11 +183,14 @@ pub fn draw_track_list(ui: &mut egui::Ui, plan: &mut MixPlan) -> TrackListAction
     if let Some((a, b)) = swap_pair {
         plan.tracks.swap(a, b);
         plan.mode = MixingMode::Manual;
+        plan.shuffle_missing_pairs();
         action = TrackListAction::RebuildTimeline;
     }
 
     if let Some(idx) = remove_idx {
-        plan.tracks.remove(idx);
+        let removed = plan.tracks.remove(idx);
+        plan.shuffle_config.excluded_track_ids.remove(&removed.id);
+        plan.shuffle_missing_pairs();
         action = TrackListAction::RebuildTimeline;
     }
 

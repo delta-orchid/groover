@@ -12,7 +12,7 @@ use crate::audio::{TrackData, TARGET_SAMPLE_RATE};
 use crate::dsp::transitions::TransitionStyle;
 use crate::mix::export::{export_mix_to_mp3, Mp3Bitrate};
 use crate::mix::playback::PlaybackEngine;
-use crate::mix::timeline::{MixPlan, MixTimeline, MixingMode};
+use crate::mix::timeline::{MixPlan, MixTimeline, MixingMode, BEAT_OPTIONS};
 use crate::ui::timeline_view::draw_timeline;
 use crate::ui::track_list::{draw_track_list, TrackListAction};
 
@@ -231,6 +231,7 @@ impl eframe::App for GrooverApp {
                         for s in TransitionStyle::ALL {
                             if ui.selectable_value(&mut def_style, s, s.label()).changed() {
                                 self.plan.default_transition.style = def_style;
+                                self.plan.sync_unshuffled_default_field();
                                 self.rebuild_timeline();
                             }
                         }
@@ -241,16 +242,130 @@ impl eframe::App for GrooverApp {
                     .selected_text(format!("{} beats", def_beats))
                     .width(80.0)
                     .show_ui(ui, |ui| {
-                        for b in [4_u32, 8, 16, 32] {
+                        for b in BEAT_OPTIONS {
                             if ui
                                 .selectable_value(&mut def_beats, b, format!("{} beats", b))
                                 .changed()
                             {
                                 self.plan.default_transition.beats = def_beats;
+                                self.plan.sync_unshuffled_default_field();
                                 self.rebuild_timeline();
                             }
                         }
                     });
+
+                let mut shuffle_style = self.plan.shuffle_config.shuffle_style;
+                if ui
+                    .toggle_value(&mut shuffle_style, "Shuffle Style")
+                    .on_hover_text("Randomly assign transition style per track")
+                    .changed()
+                {
+                    self.plan.shuffle_config.shuffle_style = shuffle_style;
+                    if shuffle_style {
+                        self.plan.apply_transition_shuffle();
+                    } else {
+                        self.plan.handle_shuffle_toggle_off(true, false);
+                    }
+                    self.rebuild_timeline();
+                }
+
+                ui.menu_button(
+                    format!(
+                        "Styles ({}/{})",
+                        self.plan.shuffle_config.allowed_styles.len(),
+                        TransitionStyle::ALL.len()
+                    ),
+                    |ui| {
+                        let mut changed = false;
+                        for s in TransitionStyle::ALL {
+                            let mut enabled =
+                                self.plan.shuffle_config.allowed_styles.contains(&s);
+                            let can_toggle =
+                                !enabled || self.plan.shuffle_config.allowed_styles.len() > 1;
+                            if ui
+                                .add_enabled(can_toggle, egui::Checkbox::new(&mut enabled, s.label()))
+                                .changed()
+                            {
+                                if enabled {
+                                    self.plan.shuffle_config.allowed_styles.push(s);
+                                } else {
+                                    self.plan
+                                        .shuffle_config
+                                        .allowed_styles
+                                        .retain(|&x| x != s);
+                                }
+                                changed = true;
+                            }
+                        }
+                        if changed && self.plan.shuffle_config.shuffle_style {
+                            self.plan.sanitize_shuffled_overrides();
+                            self.rebuild_timeline();
+                        }
+                    },
+                );
+
+                let mut shuffle_beats = self.plan.shuffle_config.shuffle_beats;
+                if ui
+                    .toggle_value(&mut shuffle_beats, "Shuffle Beats")
+                    .on_hover_text("Randomly assign transition beat count per track")
+                    .changed()
+                {
+                    self.plan.shuffle_config.shuffle_beats = shuffle_beats;
+                    if shuffle_beats {
+                        self.plan.apply_transition_shuffle();
+                    } else {
+                        self.plan.handle_shuffle_toggle_off(false, true);
+                    }
+                    self.rebuild_timeline();
+                }
+
+                ui.menu_button(
+                    format!(
+                        "Beats ({}/{})",
+                        self.plan.shuffle_config.allowed_beats.len(),
+                        BEAT_OPTIONS.len()
+                    ),
+                    |ui| {
+                        let mut changed = false;
+                        for b in BEAT_OPTIONS {
+                            let mut enabled =
+                                self.plan.shuffle_config.allowed_beats.contains(&b);
+                            let can_toggle =
+                                !enabled || self.plan.shuffle_config.allowed_beats.len() > 1;
+                            if ui
+                                .add_enabled(
+                                    can_toggle,
+                                    egui::Checkbox::new(&mut enabled, format!("{} beats", b)),
+                                )
+                                .changed()
+                            {
+                                if enabled {
+                                    self.plan.shuffle_config.allowed_beats.push(b);
+                                } else {
+                                    self.plan
+                                        .shuffle_config
+                                        .allowed_beats
+                                        .retain(|&x| x != b);
+                                }
+                                changed = true;
+                            }
+                        }
+                        if changed && self.plan.shuffle_config.shuffle_beats {
+                            self.plan.sanitize_shuffled_overrides();
+                            self.rebuild_timeline();
+                        }
+                    },
+                );
+
+                if self.plan.is_shuffle_active()
+                    && ui
+                        .button("Re-Shuffle Transitions")
+                        .on_hover_text("Re-roll random transition styles and/or beats")
+                        .clicked()
+                {
+                    self.plan.apply_transition_shuffle();
+                    self.rebuild_timeline();
+                }
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let can_export =
