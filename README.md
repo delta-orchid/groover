@@ -1,22 +1,78 @@
 # Groover — Auto DJ Mixer
 
-A native, real-time **automated DJ mixing** desktop application written in Rust. Drop in your tracks, and Groover automatically analyzes tempo and cue points, beat-matches transitions with custom DSP effects, lets you preview the mix live on an interactive timeline, and exports the final set to MP3.
+**Turn your tracklist into a seamless, beat-matched DJ set in seconds.**
+
+[![Built with Rust](https://img.shields.io/badge/Built%20with-Rust-orange?logo=rust)](https://www.rust-lang.org/)
+[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey)](#getting-started)
+[![Audio](https://img.shields.io/badge/Export-MP3-blue)](#features)
+
+Groover is a fast, native desktop app that takes the guesswork out of mixing. Drop in your tracks, let Groover automatically detect tempos and cue points, preview your transitions live on an interactive waveform timeline, and export a studio-ready MP3 set.
 
 ![Groover — Auto DJ Mixer](assets/screenshot.png)
 
 ---
 
-## Highlights
+## How It Works
 
-- **Automatic Track Analysis** — Detects BPM, beat offsets, and silence-trimmed cue-in / cue-out points (`-50 dB` threshold), and generates stereo waveform peaks.
-- **15 DJ Transition Styles** — Custom-built stereo DSP transitions including `EqualPower`, `BassSwap`, `FilterSweep`, `EchoOut`, `HardCut`, `TapeStop`, `Backspin`, `ReverbWash`, `LowPassOut`, `HighPassIn`, `BeatStutter`, `ThreeBandCascade`, `PhaserSweep`, `LoFiCrush`, and `DropSilence`.
-- **Custom Stereo DSP Pipeline** — Built from scratch with biquad filters, 3-band frequency splitting, stereo delay, phaser, reverb, and time-stretching.
-- **Interactive Native UI** — Drag-and-drop track loading, live timeline visualization, track list controls, and configurable beat/mixing modes powered by `eframe` / `egui`.
-- **Live Playback & MP3 Export** — Real-time audio output via `cpal` and background MP3 rendering via `mp3lame-encoder` with selectable bitrates and progress tracking.
+1. **Drop in Your Tracks** — Drag and drop MP3 or WAV files straight into the queue. Groover automatically analyzes BPM, beat offsets, and silence-trimmed cue points (`-50 dB` threshold).
+2. **Customize the Vibe** — Preview your mix on the live interactive timeline, reorder tracks, and pick from 15 pro-style DJ transitions.
+3. **Export & Share** — Listen in real time or render your finished set to a high-quality MP3 with selectable bitrates.
 
 ---
 
-## Tech Stack
+## Features
+
+- **Smart Track Analysis** — Instant BPM detection, beat-grid alignment, automatic cue-in / cue-out trimming, and stereo waveform visualization.
+- **Real-Time Interactive Timeline** — See every track, waveform, and transition overlap at a glance, with live playback scrubbing.
+- **Flexible Mixing Modes** — Choose how tracks flow together with configurable beat-matching and transition timing.
+- **Background MP3 Export** — Render your full mix to MP3 without blocking the UI, complete with selectable bitrates and live progress tracking.
+- **Native Desktop Performance** — Lightweight, responsive interface with zero browser bloat.
+
+---
+
+## 15 Built-In DJ Transitions
+
+Mix smoothly or bring the energy—Groover includes 15 custom stereo DSP transitions:
+
+- **Smooth Blends**
+  - `EqualPower` — Classic balanced crossfade
+  - `BassSwap` — Clean low-end swap so kicks never clash
+  - `ThreeBandCascade` — Staggered low, mid, and high-frequency handoff
+  - `LowPassOut` / `HighPassIn` — Gradual frequency-sculpted fades
+- **Energy & Drops**
+  - `HardCut` — Instant, punchy beat-matched switch
+  - `DropSilence` — Dramatic brief pause before the next drop
+  - `BeatStutter` — Rhythmic stutter into the incoming track
+  - `TapeStop` / `Backspin` — Vinyl-style slowdown and rewind effects
+- **Creative FX**
+  - `FilterSweep` — Sweeping resonant filter transition
+  - `EchoOut` — Trailing stereo delay fade-out
+  - `ReverbWash` — Lush spatial wash between tracks
+  - `PhaserSweep` — Sweeping stereo phaser modulation
+  - `LoFiCrush` — Gritty bit-crushed texture transition
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- [Rust toolchain](https://rustup.rs/) (stable)
+- System audio libraries required by `cpal` (e.g., CoreAudio on macOS, ALSA on Linux)
+
+### Build & Run
+
+```bash
+git clone <your-repo-url>
+cd groover
+cargo run --release
+```
+
+---
+
+## Under the Hood
+
+For developers curious about how Groover is built:
 
 | Layer | Crate / Technology |
 | :--- | :--- |
@@ -27,9 +83,8 @@ A native, real-time **automated DJ mixing** desktop application written in Rust.
 | **MP3 Encoding** | `mp3lame-encoder` |
 | **Concurrency** | `crossbeam-channel`, `parking_lot` |
 
----
-
-## Project Structure
+<details>
+<summary>Project Structure</summary>
 
 ```text
 src/
@@ -50,23 +105,4 @@ src/
     └── track_list.rs    # Track queue & controls
 ```
 
----
-
-## Getting Started
-
-### Prerequisites
-
-- [Rust toolchain](https://rustup.rs/) (stable)
-- System audio libraries required by `cpal` (e.g., CoreAudio on macOS, ALSA on Linux)
-
-### Build & Run
-
-```bash
-git clone <your-repo-url>
-cd groover
-cargo run --release
-```
-
-1. **Add tracks** via drag-and-drop or the file picker.
-2. **Preview & arrange** your mix on the interactive timeline.
-3. **Export** the finished mix directly to MP3.
+</details>
