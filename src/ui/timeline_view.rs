@@ -21,6 +21,16 @@ fn transition_color(style: TransitionStyle) -> egui::Color32 {
         TransitionStyle::FilterSweep => egui::Color32::from_rgb(156, 39, 176),
         TransitionStyle::EchoOut => egui::Color32::from_rgb(0, 188, 212),
         TransitionStyle::HardCut => egui::Color32::from_rgb(244, 67, 54),
+        TransitionStyle::TapeStop => egui::Color32::from_rgb(233, 30, 99),
+        TransitionStyle::Backspin => egui::Color32::from_rgb(255, 87, 34),
+        TransitionStyle::ReverbWash => egui::Color32::from_rgb(33, 150, 243),
+        TransitionStyle::LowPassOut => egui::Color32::from_rgb(63, 81, 181),
+        TransitionStyle::HighPassIn => egui::Color32::from_rgb(0, 150, 136),
+        TransitionStyle::BeatStutter => egui::Color32::from_rgb(255, 193, 7),
+        TransitionStyle::ThreeBandCascade => egui::Color32::from_rgb(139, 195, 74),
+        TransitionStyle::PhaserSweep => egui::Color32::from_rgb(171, 71, 188),
+        TransitionStyle::LoFiCrush => egui::Color32::from_rgb(121, 85, 72),
+        TransitionStyle::DropSilence => egui::Color32::from_rgb(158, 158, 158),
     }
 }
 
