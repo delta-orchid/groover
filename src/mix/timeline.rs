@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use rand::seq::SliceRandom;
@@ -58,12 +58,37 @@ impl Default for TransitionConfig {
     }
 }
 
+pub const BEAT_OPTIONS: [u32; 4] = [4, 8, 16, 32];
+
+#[derive(Clone, Debug)]
+pub struct TransitionShuffleConfig {
+    pub shuffle_style: bool,
+    pub shuffle_beats: bool,
+    pub allowed_styles: Vec<TransitionStyle>,
+    pub allowed_beats: Vec<u32>,
+    /// Track IDs excluded from transition/beat shuffling (all tracks are included by default).
+    pub excluded_track_ids: HashSet<u64>,
+}
+
+impl Default for TransitionShuffleConfig {
+    fn default() -> Self {
+        Self {
+            shuffle_style: false,
+            shuffle_beats: false,
+            allowed_styles: TransitionStyle::ALL.to_vec(),
+            allowed_beats: BEAT_OPTIONS.to_vec(),
+            excluded_track_ids: HashSet::new(),
+        }
+    }
+}
+
 pub struct MixPlan {
     pub tracks: Vec<TrackData>,
     pub mode: MixingMode,
     pub default_transition: TransitionConfig,
     /// Per-pair overrides keyed by (outgoing_track_id, incoming_track_id)
     pub overrides: HashMap<(u64, u64), TransitionConfig>,
+    pub shuffle_config: TransitionShuffleConfig,
 }
 
 impl MixPlan {
@@ -73,6 +98,7 @@ impl MixPlan {
             mode: MixingMode::BpmSmooth,
             default_transition: TransitionConfig::default(),
             overrides: HashMap::new(),
+            shuffle_config: TransitionShuffleConfig::default(),
         }
     }
 
@@ -81,6 +107,155 @@ impl MixPlan {
             .get(&(out_id, in_id))
             .copied()
             .unwrap_or(self.default_transition)
+    }
+
+    pub fn is_track_shuffled(&self, track_id: u64) -> bool {
+        !self.shuffle_config.excluded_track_ids.contains(&track_id)
+    }
+
+    pub fn is_shuffle_active(&self) -> bool {
+        self.shuffle_config.shuffle_style || self.shuffle_config.shuffle_beats
+    }
+
+    fn pick_random_style(&self, rng: &mut impl rand::Rng) -> TransitionStyle {
+        self.shuffle_config
+            .allowed_styles
+            .choose(rng)
+            .copied()
+            .unwrap_or(self.default_transition.style)
+    }
+
+    fn pick_random_beats(&self, rng: &mut impl rand::Rng) -> u32 {
+        self.shuffle_config
+            .allowed_beats
+            .choose(rng)
+            .copied()
+            .unwrap_or(self.default_transition.beats)
+    }
+
+    fn shuffle_pairs(&mut self, overwrite_existing: bool) {
+        if !self.is_shuffle_active() || self.tracks.len() < 2 {
+            return;
+        }
+        let mut rng = thread_rng();
+        let pairs: Vec<(u64, u64)> = self
+            .tracks
+            .windows(2)
+            .map(|w| (w[0].id, w[1].id))
+            .collect();
+
+        for key in pairs {
+            if !self.is_track_shuffled(key.0) {
+                continue;
+            }
+            if !overwrite_existing && self.overrides.contains_key(&key) {
+                continue;
+            }
+            let style = if self.shuffle_config.shuffle_style {
+                self.pick_random_style(&mut rng)
+            } else {
+                self.default_transition.style
+            };
+            let beats = if self.shuffle_config.shuffle_beats {
+                self.pick_random_beats(&mut rng)
+            } else {
+                self.default_transition.beats
+            };
+            self.overrides.insert(key, TransitionConfig { style, beats });
+        }
+    }
+
+    /// Assign random transition styles and/or beat counts for all eligible adjacent track pairs.
+    pub fn apply_transition_shuffle(&mut self) {
+        self.shuffle_pairs(true);
+    }
+
+    /// Assign random transition styles and/or beat counts only for eligible pairs without an override yet.
+    pub fn shuffle_missing_pairs(&mut self) {
+        self.shuffle_pairs(false);
+    }
+
+    /// Clear or reset overrides on shuffled tracks when a shuffle toggle is turned off.
+    pub fn handle_shuffle_toggle_off(&mut self, turned_off_style: bool, turned_off_beats: bool) {
+        if !self.is_shuffle_active() {
+            self.overrides
+                .retain(|(out_id, _), _| self.shuffle_config.excluded_track_ids.contains(out_id));
+            return;
+        }
+        let def_style = self.default_transition.style;
+        let def_beats = self.default_transition.beats;
+        let excluded = &self.shuffle_config.excluded_track_ids;
+        for ((out_id, _), cfg) in self.overrides.iter_mut() {
+            if excluded.contains(out_id) {
+                continue;
+            }
+            if turned_off_style {
+                cfg.style = def_style;
+            }
+            if turned_off_beats {
+                cfg.beats = def_beats;
+            }
+        }
+    }
+
+    /// Keep the non-shuffled dimension on shuffled pairs in sync with `default_transition`.
+    pub fn sync_unshuffled_default_field(&mut self) {
+        if !self.is_shuffle_active() {
+            return;
+        }
+        let def_style = self.default_transition.style;
+        let def_beats = self.default_transition.beats;
+        let shuffle_style = self.shuffle_config.shuffle_style;
+        let shuffle_beats = self.shuffle_config.shuffle_beats;
+        let excluded = &self.shuffle_config.excluded_track_ids;
+        for ((out_id, _), cfg) in self.overrides.iter_mut() {
+            if excluded.contains(out_id) {
+                continue;
+            }
+            if !shuffle_style {
+                cfg.style = def_style;
+            }
+            if !shuffle_beats {
+                cfg.beats = def_beats;
+            }
+        }
+    }
+
+    /// Re-roll any shuffled pair whose style or beats is no longer in the allowed pool.
+    pub fn sanitize_shuffled_overrides(&mut self) {
+        if !self.is_shuffle_active() {
+            return;
+        }
+        let mut rng = thread_rng();
+        let keys: Vec<(u64, u64)> = self
+            .tracks
+            .windows(2)
+            .map(|w| (w[0].id, w[1].id))
+            .collect();
+        for key in keys {
+            if !self.is_track_shuffled(key.0) {
+                continue;
+            }
+            let Some(mut cfg) = self.overrides.get(&key).copied() else {
+                continue;
+            };
+            let mut changed = false;
+            if self.shuffle_config.shuffle_style
+                && !self.shuffle_config.allowed_styles.contains(&cfg.style)
+            {
+                cfg.style = self.pick_random_style(&mut rng);
+                changed = true;
+            }
+            if self.shuffle_config.shuffle_beats
+                && !self.shuffle_config.allowed_beats.contains(&cfg.beats)
+            {
+                cfg.beats = self.pick_random_beats(&mut rng);
+                changed = true;
+            }
+            if changed {
+                self.overrides.insert(key, cfg);
+            }
+        }
     }
 
     pub fn apply_mixing_mode(&mut self) {
@@ -133,6 +308,7 @@ impl MixPlan {
                 self.tracks.shuffle(&mut rng);
             }
         }
+        self.shuffle_missing_pairs();
     }
 }
 
@@ -357,5 +533,112 @@ impl MixTimeline {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn dummy_track(id: u64) -> TrackData {
+        TrackData {
+            id,
+            path: PathBuf::from(format!("track_{}.mp3", id)),
+            name: format!("Track {}", id),
+            samples: Arc::new(Vec::new()),
+            num_frames: 0,
+            duration_secs: 60.0,
+            bpm: 128.0,
+            detected_bpm: 128.0,
+            beat_offset_frames: 0,
+            cue_in_frames: 0,
+            cue_out_frames: 0,
+            waveform_peaks: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn test_apply_transition_shuffle_respects_pools_and_exclusions() {
+        let mut plan = MixPlan::new();
+        plan.tracks = vec![dummy_track(1), dummy_track(2), dummy_track(3)];
+        plan.default_transition = TransitionConfig {
+            style: TransitionStyle::HardCut,
+            beats: 32,
+        };
+        plan.shuffle_config.shuffle_style = true;
+        plan.shuffle_config.shuffle_beats = false;
+        plan.shuffle_config.allowed_styles =
+            vec![TransitionStyle::EqualPower, TransitionStyle::EchoOut];
+        plan.shuffle_config.excluded_track_ids.insert(2);
+
+        plan.apply_transition_shuffle();
+
+        let pair_1_2 = plan.overrides.get(&(1, 2)).expect("track 1->2 should be shuffled");
+        assert!(plan.shuffle_config.allowed_styles.contains(&pair_1_2.style));
+        assert_eq!(pair_1_2.beats, 32);
+        assert!(!plan.overrides.contains_key(&(2, 3)), "excluded track 2 should not be shuffled");
+    }
+
+    #[test]
+    fn test_handle_shuffle_toggle_off_clears_or_resets() {
+        let mut plan = MixPlan::new();
+        plan.tracks = vec![dummy_track(1), dummy_track(2), dummy_track(3)];
+        plan.default_transition = TransitionConfig {
+            style: TransitionStyle::BassSwap,
+            beats: 16,
+        };
+        plan.shuffle_config.excluded_track_ids.insert(2);
+        // Manual override on excluded track 2
+        plan.overrides.insert(
+            (2, 3),
+            TransitionConfig {
+                style: TransitionStyle::HardCut,
+                beats: 4,
+            },
+        );
+        plan.shuffle_config.shuffle_style = true;
+        plan.shuffle_config.shuffle_beats = true;
+        plan.shuffle_config.allowed_styles = vec![TransitionStyle::FilterSweep];
+        plan.shuffle_config.allowed_beats = vec![8];
+        plan.apply_transition_shuffle();
+
+        assert_eq!(plan.overrides.get(&(1, 2)).unwrap().style, TransitionStyle::FilterSweep);
+        assert_eq!(plan.overrides.get(&(1, 2)).unwrap().beats, 8);
+
+        // Turn off style shuffle only -> style resets to default, beats stays shuffled
+        plan.shuffle_config.shuffle_style = false;
+        plan.handle_shuffle_toggle_off(true, false);
+        assert_eq!(plan.overrides.get(&(1, 2)).unwrap().style, TransitionStyle::BassSwap);
+        assert_eq!(plan.overrides.get(&(1, 2)).unwrap().beats, 8);
+
+        // Turn off beats shuffle too -> override on shuffled track 1 is cleared, excluded track 2 stays
+        plan.shuffle_config.shuffle_beats = false;
+        plan.handle_shuffle_toggle_off(false, true);
+        assert!(!plan.overrides.contains_key(&(1, 2)));
+        assert_eq!(plan.overrides.get(&(2, 3)).unwrap().style, TransitionStyle::HardCut);
+    }
+
+    #[test]
+    fn test_sanitize_shuffled_overrides_replaces_disallowed_values() {
+        let mut plan = MixPlan::new();
+        plan.tracks = vec![dummy_track(1), dummy_track(2)];
+        plan.shuffle_config.shuffle_style = true;
+        plan.shuffle_config.shuffle_beats = true;
+        plan.overrides.insert(
+            (1, 2),
+            TransitionConfig {
+                style: TransitionStyle::HardCut,
+                beats: 32,
+            },
+        );
+        plan.shuffle_config.allowed_styles = vec![TransitionStyle::EqualPower];
+        plan.shuffle_config.allowed_beats = vec![4];
+
+        plan.sanitize_shuffled_overrides();
+
+        let cfg = plan.overrides.get(&(1, 2)).unwrap();
+        assert_eq!(cfg.style, TransitionStyle::EqualPower);
+        assert_eq!(cfg.beats, 4);
     }
 }
