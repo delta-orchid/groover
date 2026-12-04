@@ -288,7 +288,7 @@ impl eframe::App for GrooverApp {
 
             ui.horizontal_wrapped(|ui| {
                 if ui
-                    .button("Shuffle Tracks")
+                    .selectable_label(false, "Shuffle Tracks")
                     .on_hover_text("Randomize the order of tracks in the track list")
                     .clicked()
                 {
