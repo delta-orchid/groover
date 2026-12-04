@@ -61,12 +61,12 @@ pub fn draw_track_list(ui: &mut egui::Ui, plan: &mut MixPlan) -> TrackListAction
                             });
 
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui.button("✕").on_hover_text("Remove track").clicked() {
+                                if ui.button("X").on_hover_text("Remove track").clicked() {
                                     remove_idx = Some(i);
                                 }
 
                                 if ui
-                                    .add_enabled(i + 1 < count, egui::Button::new("↓"))
+                                    .add_enabled(i + 1 < count, egui::Button::new("v"))
                                     .on_hover_text("Move down")
                                     .clicked()
                                 {
@@ -74,7 +74,7 @@ pub fn draw_track_list(ui: &mut egui::Ui, plan: &mut MixPlan) -> TrackListAction
                                 }
 
                                 if ui
-                                    .add_enabled(i > 0, egui::Button::new("↑"))
+                                    .add_enabled(i > 0, egui::Button::new("^"))
                                     .on_hover_text("Move up")
                                     .clicked()
                                 {
