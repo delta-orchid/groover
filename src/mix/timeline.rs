@@ -16,18 +16,16 @@ pub enum MixingMode {
     BpmAsc,
     BpmDesc,
     BpmSmooth,
-    Shuffle,
 }
 
 impl MixingMode {
-    pub const ALL: [MixingMode; 7] = [
+    pub const ALL: [MixingMode; 6] = [
         MixingMode::Manual,
         MixingMode::FilenameAsc,
         MixingMode::FilenameDesc,
         MixingMode::BpmAsc,
         MixingMode::BpmDesc,
         MixingMode::BpmSmooth,
-        MixingMode::Shuffle,
     ];
 
     pub fn label(&self) -> &'static str {
@@ -38,7 +36,6 @@ impl MixingMode {
             MixingMode::BpmAsc => "BPM (Low -> High)",
             MixingMode::BpmDesc => "BPM (High -> Low)",
             MixingMode::BpmSmooth => "BPM (Smooth Nearest)",
-            MixingMode::Shuffle => "Shuffle",
         }
     }
 }
@@ -303,11 +300,14 @@ impl MixPlan {
                     self.tracks = ordered;
                 }
             }
-            MixingMode::Shuffle => {
-                let mut rng = thread_rng();
-                self.tracks.shuffle(&mut rng);
-            }
         }
+        self.shuffle_missing_pairs();
+    }
+
+    pub fn shuffle_tracks(&mut self) {
+        let mut rng = thread_rng();
+        self.tracks.shuffle(&mut rng);
+        self.mode = MixingMode::Manual;
         self.shuffle_missing_pairs();
     }
 }
