@@ -35,7 +35,7 @@ pub fn draw_track_list(ui: &mut egui::Ui, plan: &mut MixPlan) -> TrackListAction
                 let duration = plan.tracks[i].duration_secs;
 
                 egui::Frame::group(ui.style())
-                    .fill(egui::Color32::from_rgb(30, 33, 40))
+                    .fill(super::timeline_view::track_color(i))
                     .rounding(6.0)
                     .inner_margin(egui::Margin::symmetric(10.0, 6.0))
                     .show(ui, |ui| {
@@ -44,15 +44,19 @@ pub fn draw_track_list(ui: &mut egui::Ui, plan: &mut MixPlan) -> TrackListAction
                                 egui::RichText::new(format!("{:02}", i + 1))
                                     .monospace()
                                     .strong()
-                                    .color(egui::Color32::from_rgb(130, 140, 160)),
+                                    .color(egui::Color32::from_rgba_unmultiplied(255, 255, 255, 210)),
                             );
 
                             ui.vertical(|ui| {
-                                ui.label(egui::RichText::new(&track_name).strong());
+                                ui.label(
+                                    egui::RichText::new(&track_name)
+                                        .strong()
+                                        .color(egui::Color32::WHITE),
+                                );
                                 ui.label(
                                     egui::RichText::new(format!("Duration: {}", format_duration(duration)))
                                         .small()
-                                        .color(egui::Color32::from_rgb(150, 158, 175)),
+                                        .color(egui::Color32::from_rgba_unmultiplied(255, 255, 255, 210)),
                                 );
                             });
 
@@ -99,7 +103,10 @@ pub fn draw_track_list(ui: &mut egui::Ui, plan: &mut MixPlan) -> TrackListAction
 
                                 let mut is_shuffled = plan.is_track_shuffled(track_id);
                                 if ui
-                                    .checkbox(&mut is_shuffled, "Shuffle")
+                                    .checkbox(
+                                        &mut is_shuffled,
+                                        egui::RichText::new("Shuffle").color(egui::Color32::WHITE),
+                                    )
                                     .on_hover_text(
                                         "Include this track's outgoing transition when shuffling style/beats",
                                     )

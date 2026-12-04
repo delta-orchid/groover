@@ -4,6 +4,16 @@ use crate::audio::TrackData;
 use crate::dsp::transitions::TransitionStyle;
 use crate::mix::timeline::{MixTimeline, TimelineSegment};
 
+pub fn track_color(track_idx: usize) -> egui::Color32 {
+    const TRACK_COLORS: [egui::Color32; 4] = [
+        egui::Color32::from_rgb(66, 133, 244),
+        egui::Color32::from_rgb(92, 107, 192),
+        egui::Color32::from_rgb(38, 166, 154),
+        egui::Color32::from_rgb(126, 87, 194),
+    ];
+    TRACK_COLORS[track_idx % TRACK_COLORS.len()]
+}
+
 fn transition_color(style: TransitionStyle) -> egui::Color32 {
     match style {
         TransitionStyle::EqualPower => egui::Color32::from_rgb(76, 175, 80),
@@ -48,12 +58,6 @@ pub fn draw_timeline(
     }
 
     let total_f = timeline.total_frames as f32;
-    let track_colors = [
-        egui::Color32::from_rgb(66, 133, 244),
-        egui::Color32::from_rgb(92, 107, 192),
-        egui::Color32::from_rgb(38, 166, 154),
-        egui::Color32::from_rgb(126, 87, 194),
-    ];
 
     for seg in &timeline.segments {
         let x0 = rect.left() + (seg.start_frame() as f32 / total_f) * rect.width();
@@ -69,7 +73,7 @@ pub fn draw_timeline(
                 track_name,
                 ..
             } => {
-                let base_col = track_colors[track_idx % track_colors.len()];
+                let base_col = track_color(*track_idx);
                 let bg_col = base_col.linear_multiply(0.22);
                 painter.rect_filled(seg_rect, 3.0, bg_col);
 
