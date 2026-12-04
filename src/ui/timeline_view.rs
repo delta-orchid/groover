@@ -53,7 +53,7 @@ pub fn draw_timeline(
     painter.rect_stroke(
         rect,
         6.0,
-        egui::Stroke::new(1.0, egui::Color32::from_rgb(50, 54, 66)),
+        egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(50, 54, 66)),
     );
 
     if timeline.total_frames == 0 {
@@ -103,7 +103,7 @@ pub fn draw_timeline(
                             let y_bot = mid_y + min_v.abs().min(1.0) * half_h;
                             painter.line_segment(
                                 [egui::pos2(bx, y_top), egui::pos2(bx, y_bot)],
-                                egui::Stroke::new(1.0, base_col.linear_multiply(0.85)),
+                                egui::Stroke::new(1.0_f32, base_col.linear_multiply(0.85)),
                             );
                         }
                     }
@@ -122,7 +122,7 @@ pub fn draw_timeline(
             TimelineSegment::Transition { style, beats, .. } => {
                 let col = transition_color(*style);
                 painter.rect_filled(seg_rect, 2.0, col.linear_multiply(0.35));
-                painter.rect_stroke(seg_rect, 2.0, egui::Stroke::new(1.0, col));
+                painter.rect_stroke(seg_rect, 2.0, egui::Stroke::new(1.0_f32, col));
                 if seg_rect.width() > 36.0 {
                     painter.text(
                         seg_rect.center(),
@@ -140,7 +140,7 @@ pub fn draw_timeline(
     let px = rect.left() + (playhead_frame as f32 / total_f).clamp(0.0, 1.0) * rect.width();
     painter.line_segment(
         [egui::pos2(px, rect.top()), egui::pos2(px, rect.bottom())],
-        egui::Stroke::new(2.0, egui::Color32::from_rgb(255, 82, 82)),
+        egui::Stroke::new(2.0_f32, egui::Color32::from_rgb(255, 82, 82)),
     );
 
     if (response.clicked() || response.dragged()) && response.interact_pointer_pos().is_some() {

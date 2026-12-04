@@ -363,6 +363,7 @@ pub struct MixTimeline {
     pub segments: Vec<TimelineSegment>,
     pub total_frames: usize,
     /// Track start frames for skip prev/next & UI markers
+    #[allow(dead_code)]
     pub track_starts: Vec<usize>,
 }
 
