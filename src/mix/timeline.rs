@@ -259,12 +259,11 @@ impl MixPlan {
         match self.mode {
             MixingMode::Manual => {}
             MixingMode::FilenameAsc => {
-                self.tracks
-                    .sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+                self.tracks.sort_by_key(|a| a.name.to_lowercase());
             }
             MixingMode::FilenameDesc => {
                 self.tracks
-                    .sort_by(|a, b| b.name.to_lowercase().cmp(&a.name.to_lowercase()));
+                    .sort_by_key(|a| std::cmp::Reverse(a.name.to_lowercase()));
             }
             MixingMode::BpmAsc => {
                 self.tracks

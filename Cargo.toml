@@ -2,6 +2,12 @@
 name = "groover"
 version = "1.0.0"
 edition = "2021"
+description = "A lightweight desktop DJ mixing and audio transition tool with BPM detection, time-stretching, and MP3 export"
+license = "MIT"
+repository = "https://github.com/delta-orchid/groover"
+readme = "README.md"
+keywords = ["audio", "dj", "music", "mixing", "egui"]
+categories = ["multimedia::audio", "gui"]
 
 [dependencies]
 eframe = "0.29"
