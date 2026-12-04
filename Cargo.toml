@@ -1,6 +1,6 @@
 [package]
 name = "groover"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "A lightweight desktop DJ mixing and audio transition tool with BPM detection, time-stretching, and MP3 export"
 license = "MIT"

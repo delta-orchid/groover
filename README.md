@@ -57,11 +57,11 @@ Mix smoothly or bring the energy—Groover includes 15 custom stereo DSP transit
 
 ### Quick Install (One-Liner)
 
-Download the pre-built Apple Silicon (`arm64`) binary for `v1.0.0` directly from GitHub Releases into `~/.local/bin/groover`:
+Download the pre-built Apple Silicon (`arm64`) binary for `v1.0.1` directly from GitHub Releases into `~/.local/bin/groover`:
 
 ```bash
 mkdir -p ~/.local/bin && \
-curl -fsSL https://github.com/delta-orchid/groover/releases/download/v1.0.0/groover -o ~/.local/bin/groover && \
+curl -fsSL https://github.com/delta-orchid/groover/releases/download/v1.0.1/groover -o ~/.local/bin/groover && \
 chmod +x ~/.local/bin/groover
 ```
 
