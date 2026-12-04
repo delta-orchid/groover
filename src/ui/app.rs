@@ -254,6 +254,44 @@ impl eframe::App for GrooverApp {
                         }
                     });
 
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let can_export =
+                        self.timeline.total_frames > 0 && self.export_progress.is_none();
+                    if ui
+                        .add_enabled(can_export, egui::Button::new("Export MP3"))
+                        .clicked()
+                    {
+                        if let Some(path) = rfd::FileDialog::new()
+                            .add_filter("MP3 Audio", &["mp3"])
+                            .set_file_name("groover_mix.mp3")
+                            .save_file()
+                        {
+                            let tl = Arc::clone(&self.timeline);
+                            let br = self.export_bitrate;
+                            let tx = self.bg_tx.clone();
+                            self.export_progress = Some(0.0);
+                            thread::spawn(move || {
+                                let tx_prog = tx.clone();
+                                let res = export_mix_to_mp3(&tl, &path, br, |p| {
+                                    let _ = tx_prog.send(BgMessage::ExportProgress(p));
+                                });
+                                let _ = tx.send(BgMessage::ExportDone(res.map(|_| path)));
+                            });
+                        }
+                    }
+
+                    egui::ComboBox::from_id_salt("export_bitrate")
+                        .selected_text(self.export_bitrate.label())
+                        .width(90.0)
+                        .show_ui(ui, |ui| {
+                            for br in Mp3Bitrate::ALL {
+                                ui.selectable_value(&mut self.export_bitrate, br, br.label());
+                            }
+                        });
+                });
+            });
+
+            ui.horizontal_wrapped(|ui| {
                 let mut shuffle_style = self.plan.shuffle_config.shuffle_style;
                 if ui
                     .toggle_value(&mut shuffle_style, "Shuffle Style")
@@ -366,42 +404,6 @@ impl eframe::App for GrooverApp {
                     self.plan.apply_transition_shuffle();
                     self.rebuild_timeline();
                 }
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let can_export =
-                        self.timeline.total_frames > 0 && self.export_progress.is_none();
-                    if ui
-                        .add_enabled(can_export, egui::Button::new("Export MP3"))
-                        .clicked()
-                    {
-                        if let Some(path) = rfd::FileDialog::new()
-                            .add_filter("MP3 Audio", &["mp3"])
-                            .set_file_name("groover_mix.mp3")
-                            .save_file()
-                        {
-                            let tl = Arc::clone(&self.timeline);
-                            let br = self.export_bitrate;
-                            let tx = self.bg_tx.clone();
-                            self.export_progress = Some(0.0);
-                            thread::spawn(move || {
-                                let tx_prog = tx.clone();
-                                let res = export_mix_to_mp3(&tl, &path, br, |p| {
-                                    let _ = tx_prog.send(BgMessage::ExportProgress(p));
-                                });
-                                let _ = tx.send(BgMessage::ExportDone(res.map(|_| path)));
-                            });
-                        }
-                    }
-
-                    egui::ComboBox::from_id_salt("export_bitrate")
-                        .selected_text(self.export_bitrate.label())
-                        .width(90.0)
-                        .show_ui(ui, |ui| {
-                            for br in Mp3Bitrate::ALL {
-                                ui.selectable_value(&mut self.export_bitrate, br, br.label());
-                            }
-                        });
-                });
             });
             ui.add_space(4.0);
         });
