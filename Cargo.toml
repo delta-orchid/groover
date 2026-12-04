@@ -1,0 +1,15 @@
+[package]
+name = "groover"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+eframe = "0.29"
+egui = "0.29"
+symphonia = { version = "0.5", features = ["mp3", "wav", "pcm"] }
+cpal = "0.15"
+mp3lame-encoder = "0.2"
+rfd = "0.15"
+rand = "0.8"
+crossbeam-channel = "0.5"
+parking_lot = "0.12"

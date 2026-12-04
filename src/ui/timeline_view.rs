@@ -1,0 +1,139 @@
+use eframe::egui;
+
+use crate::audio::TrackData;
+use crate::dsp::transitions::TransitionStyle;
+use crate::mix::timeline::{MixTimeline, TimelineSegment};
+
+fn transition_color(style: TransitionStyle) -> egui::Color32 {
+    match style {
+        TransitionStyle::EqualPower => egui::Color32::from_rgb(76, 175, 80),
+        TransitionStyle::BassSwap => egui::Color32::from_rgb(255, 152, 0),
+        TransitionStyle::FilterSweep => egui::Color32::from_rgb(156, 39, 176),
+        TransitionStyle::EchoOut => egui::Color32::from_rgb(0, 188, 212),
+        TransitionStyle::HardCut => egui::Color32::from_rgb(244, 67, 54),
+    }
+}
+
+/// Draw the interactive visual mix timeline with waveforms, transition zones, and scrubbable playhead.
+/// Returns `Some(seek_frame)` if the user clicked or dragged on the timeline.
+pub fn draw_timeline(
+    ui: &mut egui::Ui,
+    timeline: &MixTimeline,
+    tracks: &[TrackData],
+    playhead_frame: usize,
+) -> Option<usize> {
+    let desired_height = 110.0;
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), desired_height),
+        egui::Sense::click_and_drag(),
+    );
+
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 6.0, egui::Color32::from_rgb(22, 24, 30));
+    painter.rect_stroke(
+        rect,
+        6.0,
+        egui::Stroke::new(1.0, egui::Color32::from_rgb(50, 54, 66)),
+    );
+
+    if timeline.total_frames == 0 {
+        painter.text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            "Drop MP3 or WAV files anywhere to build your mix",
+            egui::FontId::proportional(14.0),
+            egui::Color32::from_rgb(130, 136, 150),
+        );
+        return None;
+    }
+
+    let total_f = timeline.total_frames as f32;
+    let track_colors = [
+        egui::Color32::from_rgb(66, 133, 244),
+        egui::Color32::from_rgb(92, 107, 192),
+        egui::Color32::from_rgb(38, 166, 154),
+        egui::Color32::from_rgb(126, 87, 194),
+    ];
+
+    for seg in &timeline.segments {
+        let x0 = rect.left() + (seg.start_frame() as f32 / total_f) * rect.width();
+        let x1 = rect.left() + (seg.end_frame() as f32 / total_f) * rect.width();
+        let seg_rect = egui::Rect::from_min_max(
+            egui::pos2(x0, rect.top() + 4.0),
+            egui::pos2(x1.max(x0 + 1.0), rect.bottom() - 4.0),
+        );
+
+        match seg {
+            TimelineSegment::TrackBody {
+                track_idx,
+                track_name,
+                ..
+            } => {
+                let base_col = track_colors[track_idx % track_colors.len()];
+                let bg_col = base_col.linear_multiply(0.22);
+                painter.rect_filled(seg_rect, 3.0, bg_col);
+
+                // Draw waveform peaks if available
+                if let Some(track) = tracks.get(*track_idx) {
+                    if !track.waveform_peaks.is_empty() {
+                        let mid_y = seg_rect.center().y;
+                        let half_h = seg_rect.height() * 0.38;
+                        let w = seg_rect.width().max(1.0);
+                        let num_bars = (w as usize).clamp(1, 300);
+                        let peaks = &track.waveform_peaks;
+                        for b in 0..num_bars {
+                            let p_idx = (b * peaks.len()) / num_bars;
+                            let (min_v, max_v) = peaks[p_idx];
+                            let bx = seg_rect.left() + (b as f32 / num_bars as f32) * w;
+                            let y_top = mid_y - max_v.abs().min(1.0) * half_h;
+                            let y_bot = mid_y + min_v.abs().min(1.0) * half_h;
+                            painter.line_segment(
+                                [egui::pos2(bx, y_top), egui::pos2(bx, y_bot)],
+                                egui::Stroke::new(1.0, base_col.linear_multiply(0.85)),
+                            );
+                        }
+                    }
+                }
+
+                if seg_rect.width() > 45.0 {
+                    painter.text(
+                        egui::pos2(seg_rect.left() + 6.0, seg_rect.top() + 4.0),
+                        egui::Align2::LEFT_TOP,
+                        track_name,
+                        egui::FontId::proportional(11.0),
+                        egui::Color32::from_rgb(220, 225, 235),
+                    );
+                }
+            }
+            TimelineSegment::Transition { style, beats, .. } => {
+                let col = transition_color(*style);
+                painter.rect_filled(seg_rect, 2.0, col.linear_multiply(0.35));
+                painter.rect_stroke(seg_rect, 2.0, egui::Stroke::new(1.0, col));
+                if seg_rect.width() > 36.0 {
+                    painter.text(
+                        seg_rect.center(),
+                        egui::Align2::CENTER_CENTER,
+                        format!("{}\n{}b", style.short_label(), beats),
+                        egui::FontId::proportional(10.0),
+                        egui::Color32::WHITE,
+                    );
+                }
+            }
+        }
+    }
+
+    // Playhead
+    let px = rect.left() + (playhead_frame as f32 / total_f).clamp(0.0, 1.0) * rect.width();
+    painter.line_segment(
+        [egui::pos2(px, rect.top()), egui::pos2(px, rect.bottom())],
+        egui::Stroke::new(2.0, egui::Color32::from_rgb(255, 82, 82)),
+    );
+
+    if (response.clicked() || response.dragged()) && response.interact_pointer_pos().is_some() {
+        let pos = response.interact_pointer_pos().unwrap();
+        let norm = ((pos.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
+        return Some((norm * total_f) as usize);
+    }
+
+    None
+}
