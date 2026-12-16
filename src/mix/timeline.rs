@@ -79,6 +79,7 @@ impl Default for TransitionShuffleConfig {
     }
 }
 
+#[derive(Clone)]
 pub struct MixPlan {
     pub tracks: Vec<TrackData>,
     pub mode: MixingMode,
@@ -441,8 +442,10 @@ impl MixTimeline {
                     let ratio_a_end = (next_track.bpm / track.bpm.max(40.0)).clamp(0.75, 1.35);
                     let ratio_b_start = (track.bpm / next_track.bpm.max(40.0)).clamp(0.75, 1.35);
 
-                    let stretched_a = time_stretch_ramp(raw_a, 1.0, ratio_a_end, trans_frames);
-                    let stretched_b = time_stretch_ramp(raw_b, ratio_b_start, 1.0, trans_frames);
+                    let (stretched_a, stretched_b) = rayon::join(
+                        || time_stretch_ramp(raw_a, 1.0, ratio_a_end, trans_frames),
+                        || time_stretch_ramp(raw_b, ratio_b_start, 1.0, trans_frames),
+                    );
 
                     let mixed = render_transition(
                         &stretched_a,

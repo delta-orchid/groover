@@ -54,16 +54,17 @@ pub fn time_stretch_ramp(
 
             let mut best_corr = f32::NEG_INFINITY;
             let cmp_len = hop_out.min(256);
+            let out_ref = &out[out_pos * 2..(out_pos + cmp_len) * 2];
 
             // Step by 4 frames for fast similarity search
             let mut cand = min_cand;
             while cand <= max_cand {
-                let mut corr = 0.0_f32;
-                for k in 0..cmp_len {
-                    let o_idx = (out_pos + k) * 2;
-                    let i_idx = (cand + k) * 2;
-                    corr += out[o_idx] * input[i_idx] + out[o_idx + 1] * input[i_idx + 1];
-                }
+                let in_slice = &input[cand * 2..(cand + cmp_len) * 2];
+                let corr: f32 = out_ref
+                    .iter()
+                    .zip(in_slice.iter())
+                    .map(|(&o, &i)| o * i)
+                    .sum();
                 if corr > best_corr {
                     best_corr = corr;
                     best_in = cand;
@@ -89,16 +90,20 @@ pub fn time_stretch_ramp(
         in_pos_f += hop_out as f64 * ratio as f64;
     }
 
-    // Normalize by accumulated window weights
-    let mut result = vec![0.0_f32; target_out_frames * 2];
+    // Normalize by accumulated window weights in-place
     for f in 0..target_out_frames {
         let n = norm[f];
         if n > 1e-5 {
-            result[f * 2] = (out[f * 2] / n).clamp(-1.0, 1.0);
-            result[f * 2 + 1] = (out[f * 2 + 1] / n).clamp(-1.0, 1.0);
+            let inv = 1.0 / n;
+            out[f * 2] = (out[f * 2] * inv).clamp(-1.0, 1.0);
+            out[f * 2 + 1] = (out[f * 2 + 1] * inv).clamp(-1.0, 1.0);
+        } else {
+            out[f * 2] = 0.0;
+            out[f * 2 + 1] = 0.0;
         }
     }
-    result
+    out.truncate(target_out_frames * 2);
+    out
 }
 
 #[cfg(test)]

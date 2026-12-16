@@ -49,7 +49,8 @@ pub fn decode_audio_file(path: &Path) -> Result<Vec<f32>, String> {
         .make(&codec_params, &DecoderOptions::default())
         .map_err(|e| format!("Failed to create decoder: {}", e))?;
 
-    let mut stereo_samples: Vec<f32> = Vec::new();
+    let capacity_frames = codec_params.n_frames.unwrap_or(0) as usize;
+    let mut stereo_samples: Vec<f32> = Vec::with_capacity(capacity_frames * 2);
     let mut sample_buf: Option<SampleBuffer<f32>> = None;
 
     loop {
@@ -125,9 +126,9 @@ pub fn resample_stereo(input: &[f32], src_rate: u32, dst_rate: u32) -> Vec<f32> 
     let src_frames = input.len() / 2;
     let ratio = src_rate as f64 / dst_rate as f64;
     let dst_frames = ((src_frames as f64) / ratio).ceil() as usize;
-    let mut out = Vec::with_capacity(dst_frames * 2);
+    let mut out = vec![0.0_f32; dst_frames * 2];
 
-    for i in 0..dst_frames {
+    for (i, frame) in out.chunks_exact_mut(2).enumerate() {
         let pos = i as f64 * ratio;
         let idx = pos.floor() as usize;
         let frac = (pos - idx as f64) as f32;
@@ -135,10 +136,8 @@ pub fn resample_stereo(input: &[f32], src_rate: u32, dst_rate: u32) -> Vec<f32> 
         let i0 = idx.min(src_frames - 1);
         let i1 = (idx + 1).min(src_frames - 1);
 
-        let l = input[i0 * 2] * (1.0 - frac) + input[i1 * 2] * frac;
-        let r = input[i0 * 2 + 1] * (1.0 - frac) + input[i1 * 2 + 1] * frac;
-        out.push(l);
-        out.push(r);
+        frame[0] = input[i0 * 2] * (1.0 - frac) + input[i1 * 2] * frac;
+        frame[1] = input[i0 * 2 + 1] * (1.0 - frac) + input[i1 * 2 + 1] * frac;
     }
 
     out

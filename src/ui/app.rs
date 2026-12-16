@@ -20,6 +20,10 @@ static NEXT_TRACK_ID: AtomicU64 = AtomicU64::new(1);
 
 enum BgMessage {
     TrackLoaded(Result<TrackData, String>),
+    TimelineBuilt {
+        generation: u64,
+        timeline: Arc<MixTimeline>,
+    },
     ExportProgress(f32),
     ExportDone(Result<PathBuf, String>),
 }
@@ -33,6 +37,8 @@ pub struct GrooverApp {
     bg_tx: Sender<BgMessage>,
     bg_rx: Receiver<BgMessage>,
     loading_count: usize,
+    timeline_gen: u64,
+    building_timeline: bool,
 
     export_bitrate: Mp3Bitrate,
     export_progress: Option<f32>,
@@ -55,6 +61,8 @@ impl GrooverApp {
             bg_tx,
             bg_rx,
             loading_count: 0,
+            timeline_gen: 0,
+            building_timeline: false,
             export_bitrate: Mp3Bitrate::Kbps320,
             export_progress: None,
             status_message: "Ready — Drag & drop MP3 or WAV files to begin.".to_string(),
@@ -106,11 +114,18 @@ impl GrooverApp {
     }
 
     fn rebuild_timeline(&mut self) {
-        let tl = Arc::new(MixTimeline::build(&self.plan));
-        if let Some(pb) = &self.playback {
-            pb.set_timeline(Arc::clone(&tl));
-        }
-        self.timeline = tl;
+        self.timeline_gen += 1;
+        let generation = self.timeline_gen;
+        self.building_timeline = true;
+        let plan = self.plan.clone();
+        let tx = self.bg_tx.clone();
+        thread::spawn(move || {
+            let tl = Arc::new(MixTimeline::build(&plan));
+            let _ = tx.send(BgMessage::TimelineBuilt {
+                generation,
+                timeline: tl,
+            });
+        });
     }
 
     fn poll_background(&mut self) {
@@ -130,6 +145,18 @@ impl GrooverApp {
                         Err(e) => {
                             self.status_message = format!("Load error: {}", e);
                         }
+                    }
+                }
+                BgMessage::TimelineBuilt {
+                    generation,
+                    timeline,
+                } => {
+                    if generation == self.timeline_gen {
+                        self.building_timeline = false;
+                        if let Some(pb) = &self.playback {
+                            pb.set_timeline(Arc::clone(&timeline));
+                        }
+                        self.timeline = timeline;
                     }
                 }
                 BgMessage::ExportProgress(p) => {
@@ -164,12 +191,24 @@ impl eframe::App for GrooverApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_background();
 
-        // Keep UI repainting smoothly during playback or background tasks
+        // Keep UI repainting smoothly (~30 FPS) during playback or background tasks
         if self.playback.as_ref().map(|p| p.is_playing()).unwrap_or(false)
             || self.loading_count > 0
+            || self.building_timeline
             || self.export_progress.is_some()
         {
-            ctx.request_repaint();
+            ctx.request_repaint_after(std::time::Duration::from_millis(33));
+        }
+
+        // Toggle play/pause on Spacebar when no text input is focused
+        if !ctx.wants_keyboard_input() && ctx.input(|i| i.key_pressed(egui::Key::Space)) {
+            if let Some(pb) = &self.playback {
+                if pb.is_playing() {
+                    pb.pause();
+                } else {
+                    pb.play();
+                }
+            }
         }
 
         // Handle Drag & Drop files
