@@ -57,21 +57,32 @@ Mix smoothly or bring the energy—Groover includes 15 custom stereo DSP transit
 
 ### Quick Install (One-Liner)
 
-Download the pre-built Apple Silicon (`arm64`) binary for `v1.0.1` directly from GitHub Releases into `~/.local/bin/groover`:
+Download the pre-built Apple Silicon (`arm64`) binary for `v1.1.0` directly from GitHub Releases into `~/.local/bin/groover`:
 
 ```bash
 mkdir -p ~/.local/bin && \
-curl -fsSL https://github.com/delta-orchid/groover/releases/download/v1.0.1/groover -o ~/.local/bin/groover && \
+curl -fsSL https://github.com/delta-orchid/groover/releases/download/v1.1.0/groover -o ~/.local/bin/groover && \
 chmod +x ~/.local/bin/groover
 ```
 
 Make sure `~/.local/bin` is in your `$PATH` (for example, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc`).
 
-> **macOS Gatekeeper Note:** If macOS blocks execution of the unnotarized binary, clear the quarantine attribute:
+> **macOS Gatekeeper Note:** If macOS kills the unnotarized binary on first run
+> (`terminated by signal SIGKILL`), apply the fixes below. On macOS 15+ (Sequoia)
+> the blocking attribute is `com.apple.provenance`, not `com.apple.quarantine`:
 >
 > ```bash
+> # macOS 15+ (Sequoia): remove the provenance attribute
+> xattr -d com.apple.provenance ~/.local/bin/groover
+>
+> # If it is still SIGKILLed, ad-hoc re-sign (this is often the step that fixes it):
+> codesign -s - --force ~/.local/bin/groover
+>
+> # Pre-Sequoia macOS: remove the quarantine attribute
 > xattr -d com.apple.quarantine ~/.local/bin/groover
 > ```
+>
+> Diagnose with `xattr -l ~/.local/bin/groover`.
 
 ### Building from Source
 

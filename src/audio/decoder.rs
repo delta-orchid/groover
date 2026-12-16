@@ -128,7 +128,7 @@ pub fn resample_stereo(input: &[f32], src_rate: u32, dst_rate: u32) -> Vec<f32> 
     let dst_frames = ((src_frames as f64) / ratio).ceil() as usize;
     let mut out = vec![0.0_f32; dst_frames * 2];
 
-    for (i, frame) in out.chunks_exact_mut(2).enumerate() {
+    for (i, frame) in out.as_chunks_mut::<2>().0.iter_mut().enumerate() {
         let pos = i as f64 * ratio;
         let idx = pos.floor() as usize;
         let frac = (pos - idx as f64) as f32;
