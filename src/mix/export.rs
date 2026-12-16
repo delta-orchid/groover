@@ -1,5 +1,5 @@
 use std::fs::File;
-use std::io::Write;
+use std::io::{BufWriter, Write};
 use std::mem::MaybeUninit;
 use std::path::Path;
 use std::sync::Arc;
@@ -72,8 +72,9 @@ where
         .build()
         .map_err(|e| format!("Failed to build LAME encoder: {:?}", e))?;
 
-    let mut file = File::create(output_path)
+    let file = File::create(output_path)
         .map_err(|e| format!("Failed to create {}: {}", output_path.display(), e))?;
+    let mut writer = BufWriter::with_capacity(64 * 1024, file);
 
     let chunk_frames = 4096;
     let mut pcm_f32 = vec![0.0_f32; chunk_frames * 2];
@@ -82,6 +83,7 @@ where
         vec![MaybeUninit::uninit(); mp3lame_encoder::max_required_buffer_size(chunk_frames)];
 
     let mut cursor = 0;
+    let mut last_reported = -1.0_f32;
     while cursor < timeline.total_frames {
         let frames = (timeline.total_frames - cursor).min(chunk_frames);
         let slice_f32 = &mut pcm_f32[..frames * 2];
@@ -99,11 +101,16 @@ where
         let bytes = unsafe {
             std::slice::from_raw_parts(mp3_buf.as_ptr() as *const u8, encoded_len)
         };
-        file.write_all(bytes)
+        writer
+            .write_all(bytes)
             .map_err(|e| format!("File write error: {}", e))?;
 
         cursor += frames;
-        on_progress(cursor as f32 / timeline.total_frames as f32);
+        let progress = cursor as f32 / timeline.total_frames as f32;
+        if progress - last_reported >= 0.01 {
+            last_reported = progress;
+            on_progress(progress);
+        }
     }
 
     let flush_len = encoder
@@ -111,8 +118,12 @@ where
         .map_err(|e| format!("MP3 flush error: {:?}", e))?;
     let flush_bytes =
         unsafe { std::slice::from_raw_parts(mp3_buf.as_ptr() as *const u8, flush_len) };
-    file.write_all(flush_bytes)
+    writer
+        .write_all(flush_bytes)
         .map_err(|e| format!("File flush write error: {}", e))?;
+    writer
+        .flush()
+        .map_err(|e| format!("File flush error: {}", e))?;
 
     on_progress(1.0);
     Ok(())

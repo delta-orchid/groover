@@ -5,8 +5,10 @@ use super::TARGET_SAMPLE_RATE;
 pub fn analyze_track(samples: &[f32]) -> (f32, usize, usize, usize, Vec<(f32, f32)>) {
     let num_frames = samples.len() / 2;
     let (cue_in, cue_out) = detect_cue_points(samples, num_frames);
-    let (bpm, beat_offset) = detect_bpm_and_offset(samples, num_frames);
-    let peaks = compute_waveform_peaks(samples, num_frames, 1200);
+    let ((bpm, beat_offset), peaks) = rayon::join(
+        || detect_bpm_and_offset(samples, num_frames),
+        || compute_waveform_peaks(samples, num_frames, 1200),
+    );
     (bpm, beat_offset, cue_in, cue_out, peaks)
 }
 
@@ -121,12 +123,13 @@ pub fn detect_bpm_and_offset(samples: &[f32], num_frames: usize) -> (f32, usize)
         if lag >= num_hops {
             break;
         }
-        let mut corr = 0.0_f64;
         let count = num_hops - lag;
-        for i in 0..count {
-            corr += (onset[i] as f64) * (onset[i + lag] as f64);
-        }
-        corr /= count as f64;
+        let corr: f64 = onset[..count]
+            .iter()
+            .zip(onset[lag..lag + count].iter())
+            .map(|(&a, &b)| (a as f64) * (b as f64))
+            .sum::<f64>()
+            / count as f64;
 
         // Perceptual tempo weighting centered around 120 BPM (reduces half/double-time errors)
         let bpm = 60.0 * env_rate / lag as f64;

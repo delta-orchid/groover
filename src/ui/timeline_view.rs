@@ -95,17 +95,20 @@ pub fn draw_timeline(
                         let w = seg_rect.width().max(1.0);
                         let num_bars = (w as usize).clamp(1, 300);
                         let peaks = &track.waveform_peaks;
+                        let stroke = egui::Stroke::new(1.0_f32, base_col.linear_multiply(0.85));
+                        let mut shapes = Vec::with_capacity(num_bars);
                         for b in 0..num_bars {
                             let p_idx = (b * peaks.len()) / num_bars;
                             let (min_v, max_v) = peaks[p_idx];
                             let bx = seg_rect.left() + (b as f32 / num_bars as f32) * w;
                             let y_top = mid_y - max_v.abs().min(1.0) * half_h;
                             let y_bot = mid_y + min_v.abs().min(1.0) * half_h;
-                            painter.line_segment(
+                            shapes.push(egui::Shape::line_segment(
                                 [egui::pos2(bx, y_top), egui::pos2(bx, y_bot)],
-                                egui::Stroke::new(1.0_f32, base_col.linear_multiply(0.85)),
-                            );
+                                stroke,
+                            ));
                         }
+                        painter.extend(shapes);
                     }
                 }
 
