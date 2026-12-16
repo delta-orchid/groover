@@ -200,6 +200,17 @@ impl eframe::App for GrooverApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(33));
         }
 
+        // Toggle play/pause on Spacebar when no text input is focused
+        if !ctx.wants_keyboard_input() && ctx.input(|i| i.key_pressed(egui::Key::Space)) {
+            if let Some(pb) = &self.playback {
+                if pb.is_playing() {
+                    pb.pause();
+                } else {
+                    pb.play();
+                }
+            }
+        }
+
         // Handle Drag & Drop files
         let dropped: Vec<PathBuf> = ctx.input(|i| {
             i.raw

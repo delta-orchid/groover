@@ -140,7 +140,7 @@ pub fn draw_track_list(ui: &mut egui::Ui, plan: &mut MixPlan) -> TrackListAction
                     ui.horizontal(|ui| {
                         ui.add_space(24.0);
                         ui.label(
-                            egui::RichText::new("↳ Transition:")
+                            egui::RichText::new("-> Transition:")
                                 .small()
                                 .color(egui::Color32::from_rgb(140, 150, 170)),
                         );
